@@ -1,0 +1,56 @@
+services:
+
+  # ── Local Agent ─────────────────────────────────────────────────────────────
+  # Connects to the physical smart card reader via PC/SC.
+  # The host must be running pcscd. The daemon socket is mounted into the
+  # container so the agent can communicate with the card reader over the
+  # existing host daemon without needing its own privileged pcscd process.
+  agent:
+    build:
+      context: ./agent
+      dockerfile: Dockerfile
+    container_name: dip-chip-agent
+    restart: unless-stopped
+    ports:
+      - "3000:3000"      # Exposed to host so the browser can reach it directly
+    environment:
+      PORT: "3000"
+      BIND_ADDR: "0.0.0.0"           # Listen on all interfaces inside Docker
+      RESTRICT_LOCALHOST: "false"     # Allow intra-container and host traffic
+    volumes:
+      - /var/run/pcscd:/var/run/pcscd # Mount host pcscd socket (Linux)
+    networks:
+      - dip-chip
+
+  # ── Backend ─────────────────────────────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: dip-chip-backend
+    restart: unless-stopped
+    ports:
+      - "8080:8080"      # Optional: expose for direct API testing (e.g. Postman)
+    environment:
+      PORT: "8080"
+    networks:
+      - dip-chip
+
+  # ── Frontend ────────────────────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: dip-chip-frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+      - agent
+    networks:
+      - dip-chip
+
+networks:
+  dip-chip:
+    driver: bridge
